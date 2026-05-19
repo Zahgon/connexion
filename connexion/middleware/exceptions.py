@@ -29,24 +29,6 @@ def connexion_wrapper(
     them to the error handler, and translates the returned Connexion responses to
     Starlette responses."""
 
-    @functools.wraps(handler)
-    async def wrapper(request: StarletteRequest, exc: Exception) -> StarletteResponse:
-        request = ConnexionRequest.from_starlette_request(request)
-
-        if asyncio.iscoroutinefunction(handler):
-            response = await handler(request, exc)  # type: ignore
-        else:
-            response = await run_in_threadpool(handler, request, exc)
-
-        while asyncio.iscoroutine(response):
-            response = await response
-
-        return StarletteResponse(
-            content=response.body,
-            status_code=response.status_code,
-            media_type=response.mimetype,
-            headers=response.headers,
-        )
 
     return wrapper
 
@@ -72,13 +54,7 @@ class ExceptionMiddleware(StarletteExceptionMiddleware):
     @staticmethod
     def problem_handler(_request: ConnexionRequest, exc: ProblemException):
         """Default handler for Connexion ProblemExceptions"""
-
-        if 400 <= exc.status <= 499:
-            logger.warning("%r", exc)
-        else:
-            logger.error("%r", exc)
-
-        return exc.to_problem()
+        pass
 
     @staticmethod
     @connexion_wrapper
@@ -86,26 +62,14 @@ class ExceptionMiddleware(StarletteExceptionMiddleware):
         _request: StarletteRequest, exc: HTTPException, **kwargs
     ) -> StarletteResponse:
         """Default handler for Starlette HTTPException"""
-
-        if 400 <= exc.status_code <= 499:
-            logger.warning("%r", exc)
-        else:
-            logger.error("%r", exc)
-
-        return problem(
-            title=http_facts.HTTP_STATUS_CODES.get(exc.status_code),
-            detail=exc.detail,
-            status=exc.status_code,
-            headers=exc.headers,
-        )
+        pass
 
     @staticmethod
     def common_error_handler(
         _request: StarletteRequest, exc: Exception
     ) -> ConnexionResponse:
         """Default handler for any unhandled Exception"""
-        logger.error("%r", exc, exc_info=exc)
-        return InternalServerError().to_problem()
+        pass
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         await super().__call__(scope, receive, send)

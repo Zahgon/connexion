@@ -72,13 +72,7 @@ class _Options:
         self,
     ) -> t.Optional[t.Callable[[], ResolverErrorHandler]]:
         """Returns a factory to create a ResolverErrorHandler."""
-        if self.resolver_error is not None:
-
-            def resolver_error_handler(*args, **kwargs) -> ResolverErrorHandler:
-                return ResolverErrorHandler(self.resolver_error, *args, **kwargs)
-
-            return resolver_error_handler
-        return None
+        pass
 
     def replace(self, **changes) -> "_Options":
         """Update mechanism to overwrite the options. None values are discarded.
@@ -294,23 +288,7 @@ class ConnexionMiddleware:
         :param position: Position to add the middleware, one of the MiddlewarePosition Enum
         :param options: Options to pass to the middleware_class on initialization
         """
-        if self.middleware_stack is not None:
-            raise RuntimeError("Cannot add middleware after an application has started")
-
-        for m, middleware in enumerate(self.middlewares):
-            if isinstance(middleware, partial):
-                middleware = middleware.func
-
-            if middleware == position.value:
-                self.middlewares.insert(
-                    m, t.cast(ASGIApp, partial(middleware_class, **options))
-                )
-                break
-        else:
-            raise ValueError(
-                f"Could not insert middleware at position {position.name}. "
-                f"Please make sure you have a {position.value} in your stack."
-            )
+        pass
 
     def _build_middleware_stack(self) -> t.Tuple[ASGIApp, t.Iterable[ASGIApp]]:
         """Apply all middlewares to the provided app.
@@ -318,34 +296,7 @@ class ConnexionMiddleware:
         :return: Tuple of the outer middleware wrapping the application and a list of the wrapped
             middlewares, including the wrapped application.
         """
-        # Include the wrapped application in the returned list.
-        app = self.app
-        apps = [app]
-        for middleware in reversed(self.middlewares):
-            arguments, _ = inspect_function_arguments(middleware)
-            if "lifespan" in arguments:
-                app = middleware(app, lifespan=self.lifespan)  # type: ignore
-            else:
-                app = middleware(app)  # type: ignore
-            apps.append(app)
-
-        # We sort the APIs by base path so that the most specific APIs are registered first.
-        # This is due to the way Starlette matches routes.
-        self.apis = utils.sort_apis_by_basepath(self.apis)
-        for app in apps:
-            if isinstance(app, SpecMiddleware):
-                for api in self.apis:
-                    app.add_api(
-                        api.specification,
-                        base_path=api.base_path,
-                        **api.kwargs,
-                    )
-
-            if isinstance(app, ExceptionMiddleware):
-                for error_handler in self.error_handlers:
-                    app.add_exception_handler(*error_handler)
-
-        return app, list(reversed(apps))
+        pass
 
     def add_api(
         self,
@@ -454,13 +405,7 @@ class ConnexionMiddleware:
             handle.
         :param function: Callable that will handle exception, may be async.
         """
-        if self.middleware_stack is not None:
-            raise RuntimeError(
-                "Cannot add error handler after an application has started"
-            )
-
-        error_handler = (code_or_exception, function)
-        self.error_handlers.append(error_handler)
+        pass
 
     def run(self, import_string: t.Optional[str] = None, **kwargs):
         """Run the application using uvicorn.
@@ -469,30 +414,7 @@ class ConnexionMiddleware:
                               using reload.
         :param kwargs: kwargs to pass to `uvicorn.run`.
         """
-        try:
-            import uvicorn
-        except ImportError:
-            raise RuntimeError(
-                "uvicorn is not installed. Please install connexion using the uvicorn extra "
-                "(connexion[uvicorn])"
-            )
-
-        logger.warning(
-            f"`{self.__class__.__name__}.run` is optimized for development. "
-            "For production, run using a dedicated ASGI server."
-        )
-
-        app: t.Union[str, ConnexionMiddleware]
-        if import_string is not None:
-            app = import_string
-            kwargs.setdefault("reload", True)
-            kwargs["reload_includes"] = self.extra_files + kwargs.get(
-                "reload_includes", []
-            )
-        else:
-            app = self
-
-        uvicorn.run(app, **kwargs)
+        pass
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if self.middleware_stack is None:

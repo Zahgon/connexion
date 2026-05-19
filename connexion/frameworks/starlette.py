@@ -13,54 +13,15 @@ from connexion.uri_parsing import AbstractURIParser
 
 
 class Starlette(Framework):
-    @staticmethod
-    def is_framework_response(response: t.Any) -> bool:
-        return isinstance(response, StarletteResponse)
 
-    @classmethod
-    def connexion_to_framework_response(cls, response):
-        return cls.build_response(
-            status_code=response.status_code,
-            content_type=response.content_type,
-            headers=response.headers,
-            data=response.body,
-        )
 
-    @classmethod
-    def build_response(
-        cls,
-        data: t.Any,
-        *,
-        content_type: t.Optional[str] = None,
-        headers: t.Optional[dict] = None,
-        status_code: int = None,
-    ):
-        if isinstance(data, dict) or isinstance(data, list):
-            response_cls = StarletteJSONResponse
-        else:
-            response_cls = StarletteResponse
 
-        return response_cls(
-            content=data,
-            status_code=status_code,
-            media_type=content_type,
-            headers=headers,
-        )
-
-    @staticmethod
-    def get_request(*, scope: Scope, receive: Receive, uri_parser: AbstractURIParser, **kwargs) -> ConnexionRequest:  # type: ignore
-        return ConnexionRequest(scope, receive, uri_parser=uri_parser)
 
 
 PATH_PARAMETER = re.compile(r"\{([^}]*)\}")
 PATH_PARAMETER_CONVERTERS = {"integer": "int", "number": "float", "path": "path"}
 
 
-def convert_path_parameter(match, types):
-    name = match.group(1)
-    swagger_type = types.get(name)
-    converter = PATH_PARAMETER_CONVERTERS.get(swagger_type)
-    return f'{{{name.replace("-", "_")}{":" if converter else ""}{converter or ""}}}'
 
 
 def starlettify_path(swagger_path, types=None):

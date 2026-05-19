@@ -55,13 +55,6 @@ class AsyncOperation:
             pythonic_params=pythonic_params,
         )
 
-    @property
-    def fn(self) -> t.Callable:
-        decorator = StarletteDecorator(
-            pythonic_params=self.pythonic_params,
-            jsonifier=self.jsonifier,
-        )
-        return decorator(self._fn)
 
     async def __call__(
         self, scope: Scope, receive: Receive, send: Send
@@ -210,11 +203,3 @@ class AsyncApp(AbstractApp):
             rule, endpoint=endpoint, view_func=view_func, **options
         )
 
-    def add_error_handler(
-        self,
-        code_or_exception: t.Union[int, t.Type[Exception]],
-        function: t.Callable[
-            [ConnexionRequest, Exception], MaybeAwaitable[ConnexionResponse]
-        ],
-    ) -> None:
-        self.middleware.add_error_handler(code_or_exception, function)

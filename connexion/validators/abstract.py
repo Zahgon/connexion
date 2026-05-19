@@ -72,46 +72,14 @@ class AbstractRequestBodyValidator:
 
         This method updates the provided `scope` in place with the right `Content-Length` header.
         """
-        if body is None:
-            return receive, scope
-
-        bytes_body = json.dumps(body).encode(self._encoding)
-
-        # Update the content-length header
-        new_scope = scope.copy()
-        new_scope["headers"] = copy.deepcopy(scope["headers"])
-        headers = MutableHeaders(scope=new_scope)
-        headers["content-length"] = str(len(bytes_body))
-
-        # Wrap in new receive channel
-        messages = (
-            {
-                "type": "http.request",
-                "body": bytes_body[i : i + self.MAX_MESSAGE_LENGTH],
-                "more_body": i + self.MAX_MESSAGE_LENGTH < len(bytes_body),
-            }
-            for i in range(0, len(bytes_body), self.MAX_MESSAGE_LENGTH)
-        )
-
-        receive = self._insert_messages(receive, messages=messages)
-
-        return receive, new_scope
+        pass
 
     @staticmethod
     def _insert_messages(
         receive: Receive, *, messages: t.Iterable[t.MutableMapping[str, t.Any]]
     ) -> Receive:
         """Insert messages at the start of the `receive` channel."""
-        # Ensure that messages is an iterator so each message is replayed once.
-        message_iterator = iter(messages)
-
-        async def receive_() -> t.MutableMapping[str, t.Any]:
-            try:
-                return next(message_iterator)
-            except StopIteration:
-                return await receive()
-
-        return receive_
+        pass
 
     async def wrap_receive(
         self, receive: Receive, *, scope: Scope
@@ -121,41 +89,7 @@ class AbstractRequestBodyValidator:
 
         This method updates the provided `scope` in place with the right `Content-Length` header.
         """
-        # Handle missing bodies
-        headers = Headers(scope=scope)
-        if not int(headers.get("content-length", 0)):
-            body = self._schema.get("default")
-            if body is None and self._required:
-                raise BadRequestProblem("RequestBody is required")
-            # The default body is encoded as a `receive` channel to mimic an incoming body
-            receive, scope = self._insert_body(receive, body=body, scope=scope)
-
-        # The receive channel is converted to a stream for convenient access
-        messages = []
-
-        async def stream() -> t.AsyncGenerator[bytes, None]:
-            more_body = True
-            while more_body:
-                message = await receive()
-                messages.append(message)
-                more_body = message.get("more_body", False)
-                yield message.get("body", b"")
-            yield b""
-
-        # The body is parsed and validated
-        body = await self._parse(stream(), scope=scope)
-        if not (body is None and self._nullable):
-            self._validate(body)
-
-        # If MUTABLE_VALIDATION is enabled, include any changes made during validation in the messages to send
-        if self.MUTABLE_VALIDATION:
-            # Include changes made during validation
-            receive, scope = self._insert_body(receive, body=body, scope=scope)
-        else:
-            # Serialize original messages
-            receive = self._insert_messages(receive, messages=messages)
-
-        return receive, scope
+        pass
 
 
 class AbstractResponseBodyValidator:
@@ -190,24 +124,4 @@ class AbstractResponseBodyValidator:
 
     def wrap_send(self, send: Send) -> Send:
         """Wrap the provided send channel with response body validation"""
-
-        messages = []
-
-        async def send_(message: t.MutableMapping[str, t.Any]) -> None:
-            messages.append(message)
-
-            if message["type"] == "http.response.start" or message.get(
-                "more_body", False
-            ):
-                return
-
-            stream = (message.get("body", b"") for message in messages)
-            body = self._parse(stream)
-
-            if not (body is None and self._nullable):
-                self._validate(body)
-
-            while messages:
-                await send(messages.pop(0))
-
-        return send_
+        pass

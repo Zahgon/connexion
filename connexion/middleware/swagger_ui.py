@@ -51,17 +51,12 @@ class SwaggerUIAPI(AbstractSpecAPI):
             directory=str(self.options.swagger_ui_template_dir)
         )
 
-    @staticmethod
-    def normalize_string(string):
-        return re.sub(r"[^a-zA-Z0-9]", "_", string.strip("/"))
 
     def _base_path_for_prefix(self, request: StarletteRequest) -> str:
         """
         returns a modified basePath which includes the incoming root_path.
         """
-        return request.scope.get(
-            "route_root_path", request.scope.get("root_path", "")
-        ).rstrip("/")
+        pass
 
     def _spec_for_prefix(self, request) -> dict:
         """
@@ -69,8 +64,7 @@ class SwaggerUIAPI(AbstractSpecAPI):
         which corresponds to the incoming request path.
         This is needed when behind a path-altering reverse proxy.
         """
-        base_path = self._base_path_for_prefix(request)
-        return self.specification.with_base_path(base_path).spec
+        pass
 
     def add_openapi_json(self):
         """
@@ -102,22 +96,7 @@ class SwaggerUIAPI(AbstractSpecAPI):
             endpoint=self._get_openapi_yaml,
         )
 
-    async def _get_openapi_json(self, request):
-        # Yaml parses datetime objects when loading the spec, so we need our custom jsonifier to dump it
-        jsonifier = Jsonifier()
 
-        return StarletteResponse(
-            content=jsonifier.dumps(self._spec_for_prefix(request)),
-            status_code=200,
-            media_type="application/json",
-        )
-
-    async def _get_openapi_yaml(self, request):
-        return StarletteResponse(
-            content=yamldumper(self._spec_for_prefix(request)),
-            status_code=200,
-            media_type="text/yaml",
-        )
 
     def add_swagger_ui(self):
         """
@@ -161,25 +140,7 @@ class SwaggerUIAPI(AbstractSpecAPI):
             name="swagger_ui_static",
         )
 
-    async def _get_swagger_ui_home(self, req):
-        base_path = self._base_path_for_prefix(req)
-        template_variables = {
-            "openapi_spec_url": (base_path + self.options.openapi_spec_path),
-            **self.options.swagger_ui_template_arguments,
-        }
-        if self.options.swagger_ui_config:
-            template_variables["configUrl"] = "swagger-ui-config.json"
 
-        return self._templates.TemplateResponse(
-            req, name="index.j2", context=template_variables
-        )
-
-    async def _get_swagger_ui_config(self, request):
-        return StarletteResponse(
-            status_code=200,
-            media_type="application/json",
-            content=json.dumps(self.options.swagger_ui_config),
-        )
 
 
 class SwaggerUIMiddleware(SpecMiddleware):
@@ -232,5 +193,4 @@ class SwaggerUIMiddleware(SpecMiddleware):
 
         This is caused by https://github.com/encode/starlette/issues/1336.
         """
-        original_scope = _original_scope.get()
-        await self.app(original_scope, receive, send)
+        pass

@@ -25,8 +25,6 @@ AVAILABLE_APPS = {
 }
 
 
-def run(app: AbstractApp, args: argparse.Namespace):
-    app.run("connexion.cli:create_app", port=args.port, host=args.host, factory=True)
 
 
 parser = argparse.ArgumentParser()

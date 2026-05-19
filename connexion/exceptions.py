@@ -56,16 +56,6 @@ class ProblemException(HTTPException, ConnexionException):
         self.headers = headers
         self.ext = ext
 
-    def to_problem(self):
-        return problem(
-            status=self.status,
-            title=self.title,
-            detail=self.detail,
-            type=self.type,
-            instance=self.instance,
-            headers=self.headers,
-            ext=self.ext,
-        )
 
 
 # CLIENT ERRORS (4XX)

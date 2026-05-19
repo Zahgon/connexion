@@ -20,30 +20,7 @@ def wrap_default(default_fn: t.Callable) -> t.Callable:
     -   :class:`decimal.Decimal` is serialized to a float.
     -   :class:`uuid.UUID` is serialized to a string.
     """
-
-    @functools.wraps(default_fn)
-    def wrapped_default(self, o):
-        if isinstance(o, datetime.datetime):
-            if o.tzinfo:
-                # eg: '2015-09-25T23:14:42.588601+00:00'
-                return o.isoformat("T")
-            else:
-                # No timezone present - assume UTC.
-                # eg: '2015-09-25T23:14:42.588601Z'
-                return o.isoformat("T") + "Z"
-
-        if isinstance(o, datetime.date):
-            return o.isoformat()
-
-        if isinstance(o, Decimal):
-            return float(o)
-
-        if isinstance(o, uuid.UUID):
-            return str(o)
-
-        return default_fn(self, o)
-
-    return wrapped_default
+    pass
 
 
 class JSONEncoder(json.JSONEncoder):
@@ -56,9 +33,6 @@ class JSONEncoder(json.JSONEncoder):
     -   :class:`uuid.UUID` is serialized to a string.
     """
 
-    @wrap_default
-    def default(self, o):
-        return super().default(o)
 
 
 class Jsonifier:

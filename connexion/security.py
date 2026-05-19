@@ -107,20 +107,6 @@ class AbstractSecurityHandler:
         return default
 
     def _generic_check(self, func, exception_msg):
-        async def wrapper(request, *args, required_scopes=None):
-            kwargs = {}
-            if self._accepts_kwarg(func, self.required_scopes_kw):
-                kwargs[self.required_scopes_kw] = required_scopes
-            if self._accepts_kwarg(func, self.request_kw):
-                kwargs[self.request_kw] = request
-            token_info = func(*args, **kwargs)
-            while asyncio.iscoroutine(token_info):
-                token_info = await token_info
-            if token_info is NO_VALUE:
-                return NO_VALUE
-            if token_info is None:
-                raise OAuthResponseProblem(detail=exception_msg)
-            return token_info
 
         return wrapper
 
@@ -178,19 +164,6 @@ class BasicSecurityHandler(AbstractSecurityHandler):
     def _get_verify_func(self, basic_info_func):
         check_basic_info_func = self.check_basic_auth(basic_info_func)
 
-        def wrapper(request):
-            auth_type, user_pass = self.get_auth_header_value(request)
-            if auth_type != "basic":
-                return NO_VALUE
-
-            try:
-                username, password = (
-                    base64.b64decode(user_pass).decode("latin1").split(":", 1)
-                )
-            except Exception:
-                raise OAuthProblem(detail="Invalid authorization header")
-
-            return check_basic_info_func(request, username, password)
 
         return wrapper
 
@@ -218,11 +191,6 @@ class BearerSecurityHandler(AbstractSecurityHandler):
         """
         check_bearer_func = self.check_bearer_token(token_info_func)
 
-        def wrapper(request):
-            auth_type, token = self.get_auth_header_value(request)
-            if auth_type != "bearer":
-                return NO_VALUE
-            return check_bearer_func(request, token)
 
         return wrapper
 
@@ -251,21 +219,6 @@ class ApiKeySecurityHandler(AbstractSecurityHandler):
     def _get_verify_func(self, api_key_info_func, loc, name, required_scopes):
         check_api_key_func = self.check_api_key(api_key_info_func)
 
-        def wrapper(request: ConnexionRequest):
-            if loc == "query":
-                api_key = request.query_params.get(name)
-            elif loc == "header":
-                api_key = request.headers.get(name)
-            elif loc == "cookie":
-                cookie_list = request.headers.get("Cookie")
-                api_key = self.get_cookie_value(cookie_list, name)
-            else:
-                return NO_VALUE
-
-            if api_key is None:
-                return NO_VALUE
-
-            return check_api_key_func(request, api_key, required_scopes=required_scopes)
 
         return wrapper
 
@@ -351,22 +304,7 @@ class OAuthSecurityHandler(AbstractSecurityHandler):
         :param token_scopes: Scopes granted by authorization server
         :rtype: bool
         """
-        required_scopes = set(required_scopes)
-        if isinstance(token_scopes, list):
-            token_scopes = set(token_scopes)
-        else:
-            token_scopes = set(token_scopes.split())
-        logger.debug("... Scopes required: %s", required_scopes)
-        logger.debug("... Token scopes: %s", token_scopes)
-        if not required_scopes <= token_scopes:
-            logger.info(
-                "... Token scopes (%s) do not match the scopes necessary to call endpoint (%s)."
-                " Aborting with 403.",
-                token_scopes,
-                required_scopes,
-            )
-            return False
-        return True
+        pass
 
     def get_token_info_remote(self, token_info_url: str) -> t.Callable:
         """
@@ -378,28 +316,12 @@ class OAuthSecurityHandler(AbstractSecurityHandler):
         :param token_info_url: URL to get information about the token
         """
 
-        async def wrapper(token):
-            if self.client is None:
-                self.client = httpx.AsyncClient()
-            headers = {"Authorization": f"Bearer {token}"}
-            token_request = await self.client.get(
-                token_info_url, headers=headers, timeout=5
-            )
-            if token_request.status_code != 200:
-                return
-            return token_request.json()
 
         return wrapper
 
     def _get_verify_func(self, token_info_func, scope_validate_func, required_scopes):
         check_oauth_func = self.check_oauth_func(token_info_func, scope_validate_func)
 
-        def wrapper(request):
-            auth_type, token = self.get_auth_header_value(request)
-            if auth_type != "bearer":
-                return NO_VALUE
-
-            return check_oauth_func(request, token, required_scopes=required_scopes)
 
         return wrapper
 
@@ -408,24 +330,6 @@ class OAuthSecurityHandler(AbstractSecurityHandler):
             token_info_func, "Provided token is not valid"
         )
 
-        async def wrapper(request, token, required_scopes):
-            token_info = await get_token_info(
-                request, token, required_scopes=required_scopes
-            )
-
-            # Fallback to 'scopes' for backward compatibility
-            token_scopes = token_info.get("scope", token_info.get("scopes", ""))
-
-            validation = scope_validate_func(required_scopes, token_scopes)
-            while asyncio.iscoroutine(validation):
-                validation = await validation
-            if not validation:
-                raise OAuthScopeProblem(
-                    required_scopes=required_scopes,
-                    token_scopes=token_scopes,
-                )
-
-            return token_info
 
         return wrapper
 
@@ -533,7 +437,7 @@ class SecurityHandlerFactory:
                 security: []   # No security
                 ...
         """
-        return request
+        pass
 
     @staticmethod
     def verify_none(request):
@@ -547,7 +451,7 @@ class SecurityHandlerFactory:
               - {}  # <--
               - myapikey: []
         """
-        return {}
+        pass
 
     def verify_multiple_schemes(self, schemes):
         """
@@ -559,49 +463,11 @@ class SecurityHandlerFactory:
         :rtype: types.FunctionType
         """
 
-        async def wrapper(request):
-            token_info = {}
-            for scheme_name, func in schemes.items():
-                result = func(request)
-                while asyncio.iscoroutine(result):
-                    result = await result
-                if result is NO_VALUE:
-                    return NO_VALUE
-                token_info[scheme_name] = result
-
-            return token_info
 
         return wrapper
 
     @classmethod
     def verify_security(cls, auth_funcs):
-        async def verify_fn(request):
-            token_info = NO_VALUE
-            errors = []
-            for func in auth_funcs:
-                try:
-                    token_info = func(request)
-                    while asyncio.iscoroutine(token_info):
-                        token_info = await token_info
-                    if token_info is not NO_VALUE:
-                        break
-                except Exception as err:
-                    errors.append(err)
-
-            else:
-                if errors != []:
-                    cls._raise_most_specific(errors)
-                else:
-                    logger.info("... No auth provided. Aborting with 401.")
-                    raise OAuthProblem(detail="No authorization token provided")
-
-            request.context.update(
-                {
-                    # Fallback to 'uid' for backward compatibility
-                    "user": token_info.get("sub", token_info.get("uid")),
-                    "token_info": token_info,
-                }
-            )
 
         return verify_fn
 

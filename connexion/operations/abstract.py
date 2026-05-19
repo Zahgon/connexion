@@ -87,7 +87,7 @@ class AbstractOperation(metaclass=abc.ABCMeta):
         """
         The HTTP method for this operation (ex. GET, POST)
         """
-        return self._method
+        pass
 
     @property
     def request_body(self):
@@ -96,50 +96,44 @@ class AbstractOperation(metaclass=abc.ABCMeta):
     @property
     def is_request_body_defined(self) -> bool:
         """Whether the request body is defined for this operation"""
-        return self.request_body != {}
+        pass
 
     @property
     def path(self):
         """
         The path of the operation, relative to the API base path
         """
-        return self._path
+        pass
 
-    @property
-    def security(self):
-        return self._security
 
-    @property
-    def security_schemes(self):
-        return self._security_schemes
 
     @property
     def responses(self):
         """
         Returns the responses for this operation
         """
-        return self._responses
+        pass
 
     @property
     def operation_id(self):
         """
         The operation id used to identify the operation internally to the app
         """
-        return self._operation_id
+        pass
 
     @property
     def randomize_endpoint(self):
         """
         number of random digits to generate and append to the operation_id.
         """
-        return self._randomize_endpoint
+        pass
 
     @property
     def router_controller(self):
         """
         The router controller to use (python module where handler functions live)
         """
-        return self._router_controller
+        pass
 
     @property
     @abc.abstractmethod
@@ -185,10 +179,7 @@ class AbstractOperation(metaclass=abc.ABCMeta):
         """
         response definition for this endpoint
         """
-        response_definition = self.responses.get(
-            str(status_code), self.responses.get("default", {})
-        )
-        return response_definition
+        pass
 
     @abc.abstractmethod
     def response_schema(self, status_code=None, content_type=None):
@@ -223,23 +214,14 @@ class AbstractOperation(metaclass=abc.ABCMeta):
 
         :rtype str
         """
-        # TODO: don't default
-        if all_json(self.produces):
-            try:
-                return self.produces[0]
-            except IndexError:
-                return DEFAULT_MIMETYPE
-        elif len(self.produces) == 1:
-            return self.produces[0]
-        else:
-            return DEFAULT_MIMETYPE
+        pass
 
     @property
     def uri_parser_class(self):
         """
         The uri parser class for this operation.
         """
-        return self._uri_parser_class
+        pass
 
     @property
     def function(self):
@@ -248,4 +230,4 @@ class AbstractOperation(metaclass=abc.ABCMeta):
 
         :rtype: types.FunctionType
         """
-        return self._resolution.function
+        pass

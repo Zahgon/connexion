@@ -31,9 +31,6 @@ class ExtendedSafeLoader(yaml.SafeLoader):
         self.construct_mapping = self.extended_construct_mapping
         super().__init__(stream)
 
-    def extended_construct_mapping(self, node, deep=False):
-        data = self.original_construct_mapping(node, deep)
-        return {str(key): data[key] for key in data}
 
 
 class FileHandler:
@@ -44,13 +41,6 @@ class FileHandler:
         with open(filepath) as fh:
             return yaml.load(fh, ExtendedSafeLoader)
 
-    @staticmethod
-    def _uri_to_path(uri):
-        parsed = urllib.parse.urlparse(uri)
-        host = "{0}{0}{mnt}{0}".format(os.path.sep, mnt=parsed.netloc)
-        return os.path.abspath(
-            os.path.join(host, urllib.request.url2pathname(parsed.path))
-        )
 
 
 class URLHandler:
@@ -75,17 +65,7 @@ def retrieve(uri: str) -> Resource:
 
     This function is passed to the `referencing.Registry`,
     which calls it whenever a URI not present in the registry is accessed."""
-    parsed = urllib.parse.urlsplit(uri)
-    if parsed.scheme in ("http", "https"):
-        content = URLHandler()(uri)
-    elif parsed.scheme in ("file", ""):
-        content = FileHandler()(uri)
-    else:  # pragma: no cover
-        # Default branch from jsonschema.RefResolver.resolve_remote()
-        # for backwards compatibility.
-        with urllib.request.urlopen(uri) as url:
-            content = json.loads(url.read().decode("utf-8"))
-    return resource_from_spec(content)
+    pass
 
 
 def resolve_refs(spec, store=None, base_uri=""):
@@ -140,19 +120,10 @@ def format_error_with_path(exception: ValidationError) -> str:
 def allow_nullable(validation_fn: t.Callable) -> t.Callable:
     """Extend an existing validation function, so it allows nullable values to be null."""
 
-    def nullable_validation_fn(validator, to_validate, instance, schema):
-        if instance is None and (
-            schema.get("x-nullable") is True or schema.get("nullable")
-        ):
-            return
-
-        yield from validation_fn(validator, to_validate, instance, schema)
 
     return nullable_validation_fn
 
 
-def validate_writeOnly(validator, wo, instance, schema):
-    yield ValidationError("Property is write-only")
 
 
 NullableTypeValidator = allow_nullable(Draft4Validator.VALIDATORS["type"])

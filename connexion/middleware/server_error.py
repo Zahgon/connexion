@@ -32,5 +32,4 @@ class ServerErrorMiddleware(StarletteServerErrorMiddleware):
     @connexion_wrapper
     def error_response(_request: ConnexionRequest, exc: Exception) -> ConnexionResponse:
         """Default handler for any unhandled Exception"""
-        logger.error("%r", exc, exc_info=exc)
-        return InternalServerError().to_problem()
+        pass

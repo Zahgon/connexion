@@ -69,37 +69,34 @@ class SwaggerUIConfig:
     @property
     def openapi_spec_available(self) -> bool:
         """Whether to make the OpenAPI Specification available."""
-        return self._options.serve_spec
+        pass
 
     @property
     def openapi_spec_path(self) -> str:
         """Path to host the Swagger UI."""
-        return self._options.spec_path or self.spec_path
+        pass
 
     @property
     def swagger_ui_available(self) -> bool:
         """Whether to make the Swagger UI available."""
-        if self._options.swagger_ui and self.swagger_ui_template_dir is None:
-            logger.warning(NO_UI_MSG)
-            return False
-        return self._options.swagger_ui
+        pass
 
     @property
     def swagger_ui_path(self) -> str:
         """Path to mount the Swagger UI and make it accessible via a browser."""
-        return self._options.swagger_ui_path
+        pass
 
     @property
     def swagger_ui_template_dir(self) -> str:
         """Directory with static files to use to serve Swagger UI."""
-        return self._options.swagger_ui_template_dir or default_template_dir
+        pass
 
     @property
     def swagger_ui_config(self) -> dict:
         """Options to configure the Swagger UI."""
-        return self._options.swagger_ui_config
+        pass
 
     @property
     def swagger_ui_template_arguments(self) -> dict:
         """Arguments passed to the Swagger UI template."""
-        return self._options.swagger_ui_template_arguments
+        pass

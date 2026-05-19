@@ -56,13 +56,6 @@ class FlaskOperation:
             pythonic_params=pythonic_params,
         )
 
-    @property
-    def fn(self) -> t.Callable:
-        decorator = FlaskDecorator(
-            pythonic_params=self.pythonic_params,
-            jsonifier=self.jsonifier,
-        )
-        return decorator(self._fn)
 
     def __call__(self, *args, **kwargs) -> FlaskResponse:
         return self.fn(*args, **kwargs)
@@ -265,14 +258,6 @@ class FlaskApp(AbstractApp):
             rule, endpoint=endpoint, view_func=view_func, **options
         )
 
-    def add_error_handler(
-        self,
-        code_or_exception: t.Union[int, t.Type[Exception]],
-        function: t.Callable[
-            [ConnexionRequest, Exception], MaybeAwaitable[ConnexionResponse]
-        ],
-    ) -> None:
-        self.middleware.add_error_handler(code_or_exception, function)
 
     def add_wsgi_middleware(
         self, middleware: t.Type[WSGIApp], **options: t.Any
@@ -286,6 +271,4 @@ class FlaskApp(AbstractApp):
         :param middleware: Middleware class to add
         :param options: Options to pass to the middleware_class on initialization
         """
-        self._middleware_app.asgi_app.app = middleware(
-            self._middleware_app.asgi_app.app, **options  # type: ignore
-        )
+        pass

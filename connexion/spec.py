@@ -42,19 +42,7 @@ def create_spec_validator(spec: dict) -> Draft4Validator:
         """Validation function to validate the `properties` subschema, enforcing each default
         value validates against the schema in which it resides.
         """
-        valid = True
-        for error in validate_properties(validator, properties, instance, schema):
-            valid = False
-            yield error
-
-        # Validate default only when the subschema has validated successfully
-        if not valid:
-            return
-        if isinstance(instance, dict) and "default" in instance:
-            for error in instance_validator.evolve(schema=instance).iter_errors(
-                instance["default"]
-            ):
-                yield error
+        pass
 
     SpecValidator = extend_validator(Draft4Validator, {"properties": validate_defaults})
     return SpecValidator
@@ -104,21 +92,12 @@ class Specification(Mapping):
     def get_operation(self, path, method):
         return deep_get(self._spec, ["paths", path, method])
 
-    @property
-    def raw(self):
-        return self._raw_spec
 
-    @property
-    def spec(self):
-        return self._spec
 
     @property
     def version(self):
         return self._get_spec_version(self._spec)
 
-    @property
-    def security(self):
-        return self._spec.get("security")
 
     @property
     @abc.abstractmethod
@@ -208,8 +187,6 @@ class Specification(Mapping):
             return Swagger2Specification(spec, base_uri=base_uri)
         return OpenAPISpecification(spec, base_uri=base_uri)
 
-    def clone(self):
-        return type(self)(copy.deepcopy(self._raw_spec), base_uri=self._base_uri)
 
     @classmethod
     def load(cls, spec, *, arguments=None):
@@ -222,10 +199,6 @@ class Specification(Mapping):
             return cls.from_file(spec, arguments=arguments, base_uri=base_uri)
         return cls.from_dict(spec)
 
-    def with_base_path(self, base_path):
-        new_spec = self.clone()
-        new_spec.base_path = base_path
-        return new_spec
 
     @property
     @abc.abstractmethod
@@ -256,39 +229,13 @@ class Swagger2Specification(Specification):
         spec.setdefault("parameters", {})
         spec.setdefault("responses", {})
 
-    @property
-    def produces(self):
-        return self._spec["produces"]
 
-    @property
-    def consumes(self):
-        return self._spec["consumes"]
 
-    @property
-    def definitions(self):
-        return self._spec["definitions"]
 
-    @property
-    def parameter_definitions(self):
-        return self._spec["parameters"]
 
-    @property
-    def response_definitions(self):
-        return self._spec["responses"]
 
-    @property
-    def security_schemes(self):
-        return self._spec.get("securityDefinitions", {})
 
-    @property
-    def base_path(self):
-        return canonical_base_path(self._spec.get("basePath", ""))
 
-    @base_path.setter
-    def base_path(self, base_path):
-        base_path = canonical_base_path(base_path)
-        self._raw_spec["basePath"] = base_path
-        self._spec["basePath"] = base_path
 
 
 class OpenAPISpecification(Specification):
@@ -305,32 +252,6 @@ class OpenAPISpecification(Specification):
     def _set_defaults(cls, spec):
         spec.setdefault("components", {})
 
-    @property
-    def security_schemes(self):
-        return self._spec["components"].get("securitySchemes", {})
 
-    @property
-    def components(self):
-        return self._spec["components"]
 
-    @property
-    def base_path(self):
-        servers = self._spec.get("servers", [])
-        try:
-            # assume we're the first server in list
-            server = copy.deepcopy(servers[0])
-            server_vars = server.pop("variables", {})
-            server["url"] = server["url"].format(
-                **{k: v["default"] for k, v in server_vars.items()}
-            )
-            base_path = urlsplit(server["url"]).path
-        except IndexError:
-            base_path = ""
-        return canonical_base_path(base_path)
 
-    @base_path.setter
-    def base_path(self, base_path):
-        base_path = canonical_base_path(base_path)
-        user_servers = [{"url": base_path}]
-        self._raw_spec["servers"] = user_servers
-        self._spec["servers"] = user_servers

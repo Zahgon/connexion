@@ -97,36 +97,7 @@ class AbstractURIParser(metaclass=abc.ABCMeta):
         the correct array type handling duplicate values, and splitting
         based on the collectionFormat defined in the spec.
         """
-        resolved_param = {}
-        for k, values in params.items():
-            param_defn = self.param_defns.get(k)
-            param_schema = self.param_schemas.get(k)
-
-            if not (param_defn or param_schema):
-                # rely on validation
-                resolved_param[k] = values
-                continue
-
-            if _in == "path":
-                # multiple values in a path is impossible
-                values = [values]
-
-            if param_schema and param_schema["type"] == "array":
-                # resolve variable re-assignment, handle explode
-                values = self._resolve_param_duplicates(values, param_defn, _in)
-                # handle array styles
-                resolved_param[k] = self._split(values, param_defn, _in)
-            else:
-                resolved_param[k] = values[-1]
-
-            try:
-                resolved_param[k] = coerce_type(
-                    param_defn, resolved_param[k], "parameter", k
-                )
-            except TypeValidationError:
-                pass
-
-        return resolved_param
+        pass
 
 
 class OpenAPIURIParser(AbstractURIParser):
@@ -138,89 +109,24 @@ class OpenAPIURIParser(AbstractURIParser):
         "form": "form",
     }
 
-    @property
-    def param_defns(self):
-        return self._param_defns
 
-    @property
-    def form_defns(self):
-        return {k: v for k, v in self._body_schema.get("properties", {}).items()}
 
-    @property
-    def param_schemas(self):
-        return {k: v.get("schema", {}) for k, v in self.param_defns.items()}
 
-    def resolve_form(self, form_data):
-        if self._body_schema is None or self._body_schema.get("type") != "object":
-            return form_data
-        for k in form_data:
-            encoding = self._body_encoding.get(k, {"style": "form"})
-            defn = self.form_defns.get(k, {})
-            # TODO support more form encoding styles
-            form_data[k] = self._resolve_param_duplicates(
-                form_data[k], encoding, "form"
-            )
-            if "contentType" in encoding and all_json([encoding.get("contentType")]):
-                form_data[k] = json.loads(form_data[k])
-            elif defn and defn["type"] == "array":
-                form_data[k] = self._split(form_data[k], encoding, "form")
-            form_data[k] = coerce_type(defn, form_data[k], "requestBody", k)
-        return form_data
 
     def _make_deep_object(self, k, v):
         """consumes keys, value pairs like (a[foo][bar], "baz")
         returns (a, {"foo": {"bar": "baz"}}}, is_deep_object)
         """
-        root_key = None
-        if k in self.param_schemas.keys():
-            return k, v, False
-        else:
-            for key in self.param_schemas.keys():
-                if k.startswith(key) and "[" in k:
-                    root_key = key.replace(k, "")
+        pass
 
-        if not root_key:
-            root_key = k.split("[", 1)[0]
-            if k == root_key:
-                return k, v, False
-
-        if not self._is_deep_object_style_param(root_key):
-            return k, v, False
-
-        key_path = re.findall(r"\[([^\[\]]*)\]", k)
-        root = prev = node = {}
-        for k in key_path:
-            node[k] = {}
-            prev = node
-            node = node[k]
-        prev[k] = v[0]
-        return root_key, [root], True
-
-    def _is_deep_object_style_param(self, param_name):
-        default_style = self.style_defaults["query"]
-        style = self.param_defns.get(param_name, {}).get("style", default_style)
-        return style == "deepObject"
 
     def _preprocess_deep_objects(self, query_data):
         """deep objects provide a way of rendering nested objects using query
         parameters.
         """
-        deep = [self._make_deep_object(k, v) for k, v in query_data.items()]
-        root_keys = [k for k, v, is_deep_object in deep]
-        ret = dict.fromkeys(root_keys, [{}])
-        for k, v, is_deep_object in deep:
-            if is_deep_object:
-                ret[k] = [deep_merge(v[0], ret[k][0])]
-            else:
-                ret[k] = v
-        return ret
+        pass
 
-    def resolve_query(self, query_data):
-        query_data = self._preprocess_deep_objects(query_data)
-        return self.resolve_params(query_data, "query")
 
-    def resolve_path(self, path_data):
-        return self.resolve_params(path_data, "path")
 
     @staticmethod
     def _resolve_param_duplicates(values, param_defn, _in):
@@ -231,23 +137,8 @@ class OpenAPIURIParser(AbstractURIParser):
         However, if 'explode' is 'True' then the duplicate values
         are concatenated together and `a` would be "1,2,3,4,5,6".
         """
-        default_style = OpenAPIURIParser.style_defaults[_in]
-        style = param_defn.get("style", default_style)
-        delimiter = QUERY_STRING_DELIMITERS.get(style, ",")
-        is_form = style == "form"
-        explode = param_defn.get("explode", is_form)
-        if explode:
-            return delimiter.join(values)
+        pass
 
-        # default to last defined value
-        return values[-1]
-
-    @staticmethod
-    def _split(value, param_defn, _in):
-        default_style = OpenAPIURIParser.style_defaults[_in]
-        style = param_defn.get("style", default_style)
-        delimiter = QUERY_STRING_DELIMITERS.get(style, ",")
-        return value.split(delimiter)
 
 
 class Swagger2URIParser(AbstractURIParser):
@@ -258,22 +149,10 @@ class Swagger2URIParser(AbstractURIParser):
 
     parsable_parameters = ["query", "path", "formData"]
 
-    @property
-    def param_defns(self):
-        return self._param_defns
 
-    @property
-    def param_schemas(self):
-        return self._param_defns  # swagger2 conflates defn and schema
 
-    def resolve_form(self, form_data):
-        return self.resolve_params(form_data, "form")
 
-    def resolve_query(self, query_data):
-        return self.resolve_params(query_data, "query")
 
-    def resolve_path(self, path_data):
-        return self.resolve_params(path_data, "path")
 
     @staticmethod
     def _resolve_param_duplicates(values, param_defn, _in):
@@ -284,16 +163,8 @@ class Swagger2URIParser(AbstractURIParser):
         However, if 'collectionFormat' is 'multi' then the duplicate values
         are concatenated together and `a` would be "1,2,3,4,5,6".
         """
-        if param_defn.get("collectionFormat") == "multi":
-            return ",".join(values)
-        # default to last defined value
-        return values[-1]
+        pass
 
-    @staticmethod
-    def _split(value, param_defn, _in):
-        if param_defn.get("collectionFormat") == "pipes":
-            return value.split("|")
-        return value.split(",")
 
 
 class FirstValueURIParser(Swagger2URIParser):
@@ -311,10 +182,7 @@ class FirstValueURIParser(Swagger2URIParser):
         However, if 'collectionFormat' is 'multi' then the duplicate values
         are concatenated together and `a` would be "1,2,3,4,5,6".
         """
-        if param_defn.get("collectionFormat") == "multi":
-            return ",".join(values)
-        # default to first defined value
-        return values[0]
+        pass
 
 
 class AlwaysMultiURIParser(Swagger2URIParser):
@@ -330,6 +198,4 @@ class AlwaysMultiURIParser(Swagger2URIParser):
         For example, if the query string is '?a=1,2,3&a=4,5,6' the value of
         `a` would be "1,2,3,4,5,6".
         """
-        if param_defn.get("collectionFormat") == "pipes":
-            return "|".join(values)
-        return ",".join(values)
+        pass

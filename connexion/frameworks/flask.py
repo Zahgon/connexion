@@ -17,47 +17,9 @@ from connexion.uri_parsing import AbstractURIParser
 
 
 class Flask(Framework):
-    @staticmethod
-    def is_framework_response(response: t.Any) -> bool:
-        return isinstance(response, flask.Response) or isinstance(
-            response, werkzeug.wrappers.Response
-        )
 
-    @classmethod
-    def connexion_to_framework_response(cls, response):
-        return cls.build_response(
-            content_type=response.content_type,
-            headers=response.headers,
-            status_code=response.status_code,
-            data=response.body,
-        )
 
-    @classmethod
-    def build_response(
-        cls,
-        data: t.Any,
-        *,
-        content_type: t.Optional[str] = None,
-        headers: t.Optional[dict] = None,
-        status_code: int = None
-    ):
-        if cls.is_framework_response(data):
-            return flask.current_app.make_response((data, status_code, headers))
 
-        kwargs = {
-            "mimetype": content_type,
-            "headers": headers,
-            "response": data,
-            "status": status_code,
-        }
-        kwargs = {k: v for k, v in kwargs.items() if v is not None}
-        return flask.current_app.response_class(**kwargs)
-
-    @staticmethod
-    def get_request(*, uri_parser: AbstractURIParser, **kwargs) -> WSGIRequest:  # type: ignore
-        return WSGIRequest(
-            flask.request, uri_parser=uri_parser, view_args=flask.request.view_args
-        )
 
 
 PATH_PARAMETER = re.compile(r"\{([^}]*)\}")
@@ -91,13 +53,6 @@ def flaskify_endpoint(identifier, randomize=None):
     )
 
 
-def convert_path_parameter(match, types):
-    name = match.group(1)
-    swagger_type = types.get(name)
-    converter = PATH_PARAMETER_CONVERTERS.get(swagger_type)
-    return "<{}{}{}>".format(
-        converter or "", ":" if converter else "", name.replace("-", "_")
-    )
 
 
 def flaskify_path(swagger_path, types=None):
@@ -123,9 +78,6 @@ def flaskify_path(swagger_path, types=None):
 class FlaskJSONProvider(flask.json.provider.DefaultJSONProvider):
     """Custom JSONProvider which adds connexion defaults on top of Flask's"""
 
-    @jsonifier.wrap_default
-    def default(self, o):
-        return super().default(o)
 
 
 class NumberConverter(werkzeug.routing.BaseConverter):
@@ -133,8 +85,6 @@ class NumberConverter(werkzeug.routing.BaseConverter):
 
     regex = r"[+-]?[0-9]*(?:\.[0-9]*)?"
 
-    def to_python(self, value):
-        return float(value)
 
 
 class IntegerConverter(werkzeug.routing.BaseConverter):
@@ -142,5 +92,3 @@ class IntegerConverter(werkzeug.routing.BaseConverter):
 
     regex = r"[+-]?[0-9]+"
 
-    def to_python(self, value):
-        return int(value)

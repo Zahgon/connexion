@@ -121,47 +121,9 @@ class Swagger2Operation(AbstractOperation):
             **kwargs,
         )
 
-    @property
-    def request_body(self) -> dict:
-        if not hasattr(self, "_request_body"):
-            body_params = []
-            form_params = []
-            for parameter in self.parameters:
-                if parameter["in"] == "body":
-                    body_params.append(parameter)
-                elif parameter["in"] == "formData":
-                    form_params.append(parameter)
 
-            if len(body_params) > 1:
-                raise InvalidSpecification(
-                    f"{self.method} {self.path}: There can be one 'body' parameter at most"
-                )
 
-            if body_params and form_params:
-                raise InvalidSpecification(
-                    f"{self.method} {self.path}: 'body' and 'formData' parameters are mutually exclusive"
-                )
 
-            if body_params:
-                self._request_body = self._transform_json(body_params[0])
-            elif form_params:
-                self._request_body = self._transform_form(form_params)
-            else:
-                self._request_body = {}
-
-        return self._request_body
-
-    @property
-    def parameters(self):
-        return self._parameters
-
-    @property
-    def consumes(self):
-        return self._consumes
-
-    @property
-    def produces(self):
-        return self._produces
 
     def get_path_parameter_types(self):
         types = {}
@@ -175,61 +137,20 @@ class Swagger2Operation(AbstractOperation):
             types[path_defn["name"]] = path_type
         return types
 
-    def with_definitions(self, schema):
-        if "schema" in schema:
-            schema["schema"]["definitions"] = self.definitions
-        return schema
 
-    def response_schema(self, status_code=None, content_type=None):
-        response_definition = self.response_definition(status_code, content_type)
-        return self.with_definitions(response_definition.get("schema", {}))
 
     def example_response(self, status_code=None, *args, **kwargs):
         """
         Returns example response from spec
         """
-        # simply use the first/lowest status code, this is probably 200 or 201
-        status_code = status_code or sorted(self._responses.keys())[0]
-        examples_path = [str(status_code), "examples"]
-        schema_example_path = [str(status_code), "schema", "example"]
-        schema_path = [str(status_code), "schema"]
+        pass
 
-        try:
-            status_code = int(status_code)
-        except ValueError:
-            status_code = 200
-
-        if status_code == HTTPStatus.NO_CONTENT:
-            return NoContent, status_code
-
-        try:
-            return (
-                list(deep_get(self._responses, examples_path).values())[0],
-                status_code,
-            )
-        except KeyError:
-            pass
-        try:
-            return (deep_get(self._responses, schema_example_path), status_code)
-        except KeyError:
-            pass
-
-        try:
-            schema = deep_get(self._responses, schema_path)
-        except KeyError:
-            return ("No example response or response schema defined.", status_code)
-
-        return (build_example_from_schema(schema), status_code)
-
-    def body_name(self, content_type: t.Optional[str] = None) -> str:
-        return self.body_definition(content_type).get("name", "body")
 
     def body_schema(self, content_type: t.Optional[str] = None) -> dict:
         """
         The body schema definition for this operation.
         """
-        body_definition = self.body_definition(content_type)
-        return self.with_definitions(body_definition).get("schema", {})
+        pass
 
     def body_definition(self, content_type: t.Optional[str] = None) -> dict:
         """
@@ -237,77 +158,12 @@ class Swagger2Operation(AbstractOperation):
 
         **There can be one "body" parameter at most.**
         """
-        return self.request_body
+        pass
 
     def _transform_json(self, body_parameter: dict) -> dict:
         """Translate Swagger2 json parameters into OpenAPI 3 jsonschema spec."""
-        nullable = body_parameter.get("x-nullable")
-        if nullable is not None:
-            body_parameter["schema"]["nullable"] = nullable
-        return body_parameter
+        pass
 
     def _transform_form(self, form_parameters: t.List[dict]) -> dict:
         """Translate Swagger2 form parameters into OpenAPI 3 jsonschema spec."""
-        properties = {}
-        defaults = {}
-        required = []
-        encoding = {}
-
-        for param in form_parameters:
-            prop = {}
-
-            if param["type"] == "file":
-                prop.update(
-                    {
-                        "type": "string",
-                        "format": "binary",
-                    }
-                )
-            else:
-                prop["type"] = param["type"]
-
-                format_ = param.get("format")
-                if format_ is not None:
-                    prop["format"] = format_
-
-            default = param.get("default")
-            if default is not None:
-                prop["default"] = default
-                defaults[param["name"]] = default
-
-            nullable = param.get("x-nullable")
-            if nullable is not None:
-                prop["nullable"] = nullable
-
-            if param["type"] == "array":
-                prop["items"] = param.get("items", {})
-
-                collection_format = param.get("collectionFormat", "csv")
-                try:
-                    encoding[param["name"]] = COLLECTION_FORMAT_MAPPING[
-                        collection_format
-                    ]
-                except KeyError:
-                    raise InvalidSpecification(
-                        f"The collection format ({collection_format}) is not supported by "
-                        f"Connexion as it cannot be mapped to OpenAPI 3."
-                    )
-
-            properties[param["name"]] = prop
-
-            if param.get("required", False):
-                required.append(param["name"])
-
-        definition: t.Dict[str, t.Any] = {
-            "schema": {
-                "type": "object",
-                "properties": properties,
-                "required": required,
-            }
-        }
-        if defaults:
-            definition["schema"]["default"] = defaults
-        if encoding:
-            definition["encoding"] = encoding
-
-        return definition
+        pass

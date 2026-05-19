@@ -38,91 +38,17 @@ class ResponseValidationOperation:
 
         :return: A tuple of mime type, encoding
         """
-        content_type = utils.extract_content_type(headers)
-        mime_type, encoding = utils.split_content_type(content_type)
-        if mime_type is None:
-            # Content-type header is not required. Take a best guess.
-            try:
-                mime_type = self._operation.produces[0]
-            except IndexError:
-                mime_type = "application/octet-stream"
-        if encoding is None:
-            encoding = "utf-8"
-
-        return mime_type, encoding
+        pass
 
     def validate_mime_type(self, mime_type: str) -> None:
         """Validate the mime type against the spec if it defines which mime types are produced.
 
         :param mime_type: mime type from content type header
         """
-        if not self._operation.produces:
-            return
+        pass
 
-        media_type_dict = MediaTypeDict(
-            [(p.lower(), None) for p in self._operation.produces]
-        )
-        if mime_type.lower() not in media_type_dict:
-            raise NonConformingResponseHeaders(
-                detail=f"Invalid Response Content-type ({mime_type}), "
-                f"expected {self._operation.produces}",
-            )
-
-    @staticmethod
-    def validate_required_headers(
-        headers: t.List[tuple], response_definition: dict
-    ) -> None:
-        required_header_keys = {
-            k.lower()
-            for (k, v) in response_definition.get("headers", {}).items()
-            if v.get("required", False)
-        }
-        header_keys = set(header[0].decode("latin-1").lower() for header in headers)
-        missing_keys = required_header_keys - header_keys
-        if missing_keys:
-            pretty_list = ", ".join(missing_keys)
-            msg = (
-                "Keys in response header don't match response specification. Difference: {}"
-            ).format(pretty_list)
-            raise NonConformingResponseHeaders(detail=msg)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send):
-        async def wrapped_send(message: t.MutableMapping[str, t.Any]) -> None:
-            nonlocal send
-
-            if message["type"] == "http.response.start":
-                headers = message["headers"]
-
-                mime_type, encoding = self.extract_content_type(headers)
-                if message["status"] < 400:
-                    self.validate_mime_type(mime_type)
-
-                status = str(message["status"])
-                response_definition = self._operation.response_definition(
-                    status, mime_type
-                )
-                self.validate_required_headers(headers, response_definition)
-
-                # Validate body
-                try:
-                    body_validator = self._validator_map["response"][mime_type]  # type: ignore
-                except KeyError:
-                    logger.info(
-                        f"Skipping validation. No validator registered for content type: "
-                        f"{mime_type}."
-                    )
-                else:
-                    validator = body_validator(
-                        scope,
-                        schema=self._operation.response_schema(status, mime_type),
-                        nullable=utils.is_nullable(
-                            self._operation.response_definition(status, mime_type)
-                        ),
-                        encoding=encoding,
-                    )
-                    send = validator.wrap_send(send)
-
-            return await send(message)
 
         await self.next_app(scope, receive, wrapped_send)
 

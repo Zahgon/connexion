@@ -67,28 +67,10 @@ class BaseDecorator:
         """Decorator to translate between sync and async functions."""
         raise NotImplementedError
 
-    @property
-    def uri_parser(self):
-        uri_parser_class = self.uri_parser_class or operation.uri_parser_class
-        return uri_parser_class(operation.parameters, operation.body_definition())
 
     def decorate(self, function: t.Callable) -> t.Callable:
         """Decorate a function with decorators based on the operation."""
-        function = self._sync_async_decorator(function)
-
-        parameter_decorator = self._parameter_decorator_cls(
-            framework=self.framework,
-            pythonic_params=self.pythonic_params,
-        )
-        function = parameter_decorator(function)
-
-        response_decorator = self._response_decorator_cls(
-            framework=self.framework,
-            jsonifier=self.jsonifier,
-        )
-        function = response_decorator(function)
-
-        return function
+        pass
 
     @abc.abstractmethod
     def __call__(self, function: t.Callable) -> t.Callable:
@@ -104,34 +86,10 @@ class WSGIDecorator(BaseDecorator):
 
     framework = FlaskFramework
 
-    @property
-    def _parameter_decorator_cls(self) -> t.Type[SyncParameterDecorator]:
-        return SyncParameterDecorator
 
-    @property
-    def _response_decorator_cls(self) -> t.Type[BaseResponseDecorator]:
-        return NoResponseDecorator
 
-    @property
-    def _sync_async_decorator(self) -> t.Callable[[t.Callable], t.Callable]:
-        def decorator(function: t.Callable) -> t.Callable:
-            @functools.wraps(function)
-            def wrapper(*args, **kwargs) -> t.Callable:
-                if asyncio.iscoroutinefunction(function):
-                    return async_to_sync(function)(*args, **kwargs)
-                else:
-                    return function(*args, **kwargs)
-
-            return wrapper
-
-        return decorator
 
     def __call__(self, function: t.Callable) -> t.Callable:
-        @functools.wraps(function)
-        def wrapper(*args, **kwargs):
-            request = self.framework.get_request(uri_parser=self.uri_parser)
-            decorated_function = self.decorate(function)
-            return decorated_function(request)
 
         return wrapper
 
@@ -142,9 +100,6 @@ class FlaskDecorator(WSGIDecorator):
 
     The response decorator returns Flask responses."""
 
-    @property
-    def _response_decorator_cls(self) -> t.Type[SyncResponseDecorator]:
-        return SyncResponseDecorator
 
 
 class ASGIDecorator(BaseDecorator):
@@ -156,36 +111,10 @@ class ASGIDecorator(BaseDecorator):
 
     framework = StarletteFramework
 
-    @property
-    def _parameter_decorator_cls(self) -> t.Type[AsyncParameterDecorator]:
-        return AsyncParameterDecorator
 
-    @property
-    def _response_decorator_cls(self) -> t.Type[BaseResponseDecorator]:
-        return NoResponseDecorator
 
-    @property
-    def _sync_async_decorator(self) -> t.Callable[[t.Callable], t.Callable]:
-        def decorator(function: t.Callable) -> t.Callable:
-            @functools.wraps(function)
-            async def wrapper(*args, **kwargs):
-                if asyncio.iscoroutinefunction(function):
-                    return await function(*args, **kwargs)
-                else:
-                    return await run_in_threadpool(function, *args, **kwargs)
-
-            return wrapper
-
-        return decorator
 
     def __call__(self, function: t.Callable) -> t.Callable:
-        @functools.wraps(function)
-        async def wrapper(*args, **kwargs):
-            request = self.framework.get_request(
-                uri_parser=self.uri_parser, scope=scope, receive=receive
-            )
-            decorated_function = self.decorate(function)
-            return await decorated_function(request)
 
         return wrapper
 
@@ -196,6 +125,3 @@ class StarletteDecorator(ASGIDecorator):
 
     The response decorator returns Starlette responses."""
 
-    @property
-    def _response_decorator_cls(self) -> t.Type[AsyncResponseDecorator]:
-        return AsyncResponseDecorator

@@ -117,7 +117,7 @@ class AbstractApp:
         :param position: Position to add the middleware, one of the MiddlewarePosition Enum
         :param options: Options to pass to the middleware_class on initialization
         """
-        self.middleware.add_middleware(middleware_class, position=position, **options)
+        pass
 
     def add_api(
         self,
@@ -247,12 +247,7 @@ class AbstractApp:
                         list of methods this rule should be limited to (`GET`, `POST` etc.).
                         By default a rule just listens for `GET` (and implicitly `HEAD`).
         """
-
-        def decorator(func: t.Callable) -> t.Callable:
-            self.add_url_rule(rule, view_func=func, **options)
-            return func
-
-        return decorator
+        pass
 
     @abc.abstractmethod
     def add_error_handler(
@@ -273,7 +268,7 @@ class AbstractApp:
     def test_client(self, **kwargs):
         """Creates a test client for this application. The keywords arguments passed in are
         passed to the ``StarletteClient``."""
-        return TestClient(self, **kwargs)
+        pass
 
     def run(self, import_string: t.Optional[str] = None, **kwargs):
         """Run the application using uvicorn.
@@ -282,7 +277,7 @@ class AbstractApp:
                               using reload.
         :param kwargs: kwargs to pass to `uvicorn.run`.
         """
-        self.middleware.run(import_string, **kwargs)
+        pass
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         return await self.middleware(scope, receive, send)

@@ -213,19 +213,7 @@ def has_coroutine(function, api=None):
     If ``function`` is a decorator (has a ``__wrapped__`` attribute)
     this function will also look at the wrapped function.
     """
-
-    def iscorofunc(func):
-        iscorofunc = asyncio.iscoroutinefunction(func)
-        while not iscorofunc and hasattr(func, "__wrapped__"):
-            func = func.__wrapped__
-            iscorofunc = asyncio.iscoroutinefunction(func)
-        return iscorofunc
-
-    if api is None:
-        return iscorofunc(function)
-
-    else:
-        return any(iscorofunc(func) for func in (function, api.get_response))
+    pass
 
 
 def yamldumper(openapi):
@@ -251,24 +239,12 @@ def yamldumper(openapi):
                 return True
         return False
 
-    def my_represent_scalar(self, tag, value, style=None):
-        if should_use_block(value):
-            style = "|"
-        else:
-            style = self.default_style
-
-        node = yaml.representer.ScalarNode(tag, value, style=style)
-        if self.alias_key is not None:
-            self.represented_objects[self.alias_key] = node
-        return node
 
     class NoAnchorDumper(yaml.dumper.SafeDumper):
         """A yaml Dumper that does not replace duplicate entries
         with yaml anchors.
         """
 
-        def ignore_aliases(self, *args):
-            return True
 
     # Dump long lines as "|".
     yaml.representer.SafeRepresenter.represent_scalar = my_represent_scalar
@@ -279,10 +255,6 @@ def yamldumper(openapi):
 def not_installed_error(exc, *, msg=None):  # pragma: no cover
     """Raises the ImportError when the module/object is actually called with a custom message."""
 
-    def _delayed_error(*args, **kwargs):
-        if msg is not None:
-            raise type(exc)(msg).with_traceback(exc.__traceback__)
-        raise exc
 
     return _delayed_error
 
@@ -296,49 +268,14 @@ def extract_content_type(
 
     :return: The content type if available in headers, otherwise None
     """
-    content_type: t.Optional[str] = None
-
-    header_pairs_type = t.Collection[t.Tuple[t.Union[str, bytes], t.Union[str, bytes]]]
-    header_pairs: header_pairs_type = headers.items() if isinstance(headers, dict) else headers  # type: ignore
-    for key, value in header_pairs:
-        # Headers can always be decoded using latin-1:
-        # https://stackoverflow.com/a/27357138/4098821
-        if isinstance(key, bytes):
-            decoded_key: str = key.decode("latin-1")
-        else:
-            decoded_key = key
-
-        if decoded_key.lower() == "content-type":
-            if isinstance(value, bytes):
-                content_type = value.decode("latin-1")
-            else:
-                content_type = value
-            break
-
-    return content_type
+    pass
 
 
 def split_content_type(
     content_type: t.Optional[str],
 ) -> t.Tuple[t.Optional[str], t.Optional[str]]:
     """Split the content type in mime_type and encoding. Other parameters are ignored."""
-    mime_type, encoding = None, None
-
-    if content_type is None:
-        return mime_type, encoding
-
-    # Check for parameters
-    if ";" in content_type:
-        mime_type, parameters = content_type.split(";", maxsplit=1)
-
-        # Find parameter describing the charset
-        prefix = "charset="
-        for parameter in parameters.split(";"):
-            if parameter.startswith(prefix):
-                encoding = parameter[len(prefix) :]
-    else:
-        mime_type = content_type
-    return mime_type, encoding
+    pass
 
 
 def coerce_type(param, value, parameter_type, parameter_name=None):
@@ -501,18 +438,7 @@ def sort_routes(routes, *, key=None):
 
     :return: List of routes sorted from most specific to least specific
     """
-
-    class SortableRoute:
-        def __init__(self, path: str) -> None:
-            self.path = path.rstrip("/")
-            if not self.path.endswith("/{path:path}"):
-                self.path += "/{path:path}"
-            self.path_regex, _, _ = compile_path(self.path)
-
-        def __lt__(self, other: "SortableRoute") -> bool:
-            return bool(other.path_regex.match(self.path)) or self.path < other.path
-
-    return sorted(routes, key=lambda r: SortableRoute(key(r) if key else r))
+    pass
 
 
 def sort_apis_by_basepath(apis: t.List["API"]) -> t.List["API"]:
@@ -522,7 +448,7 @@ def sort_apis_by_basepath(apis: t.List["API"]) -> t.List["API"]:
 
     :return: List of APIs sorted by basepath
     """
-    return sort_routes(apis, key=lambda api: api.base_path or "/")
+    pass
 
 
 def build_example_from_schema(schema):
